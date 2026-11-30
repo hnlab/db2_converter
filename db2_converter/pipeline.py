@@ -281,6 +281,9 @@ def match_and_convert_mol2(
     logger.debug(f"chem_color_dict: {chem_color_dict}")
     logger.debug(f"onlyextrafrags: {onlyextrafrags}")
     all_blocks = [x for x in next_mol2_lines(mol2file)]
+    templatemol2file = f"{mol2file}.template.0.mol2"
+    with open(templatemol2file, "w") as f:
+        f.write("".join(all_blocks[0]))
     mol = Chem.MolFromMol2Block("".join(all_blocks[0]), removeHs=False)
     # Get atom name to serial number mapping
     index_of_name = dict()
@@ -364,7 +367,7 @@ def match_and_convert_mol2(
             fixmol2_wrapper(
                 f"mol2/{prefix}.{i}.mol2",
                 f"mol2/{prefix}.{i}.fixed.mol2",
-                templatemol2file=mol2file
+                templatemol2file
             )
             if not dock38:
                 ############## DOCK37 db2 from mol2 ##############

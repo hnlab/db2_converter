@@ -504,10 +504,11 @@ class Hierarchy(object):
       #amazingly these coordinates are not converted to integers.
     #rigid xyzs, or really just the ligand xyzs to be used for matching
     self.rigidNumSeen = 0
+    if onlyextrafrags and chem_color_dict:
+      logger.info(f"Use user-defined chemical colors: {chem_color_dict}")
     for rigidNum in self.heavyRigidAtomNums:
       self.rigidNumSeen += 1
       if onlyextrafrags and chem_color_dict:
-        logger.info(f"Use user-defined chemical colors: {chem_color_dict}")
         if rigidNum in chem_color_dict: # in case some rigid bodies larger than defined
           atomColor = chem_color_dict[rigidNum]
         else:
