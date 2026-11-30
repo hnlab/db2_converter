@@ -86,22 +86,23 @@ def conf_sample(
         ri = mol0.GetRingInfo()
         # identify the rotatable bond
         for atomJd in chem_color_dict:
+            atomJ = mol0.GetAtomWithIdx(atomJd)
             if chem_color_dict[atomJd] in range(1,21): # reagent color
-                for atomId in chem_color_dict:
-                    if mol0.GetBondBetweenAtoms(atomId, atomJd): # reaction group side
+                for atomI in atomJ.GetNeighbors():
+                    atomId = atomI.GetIdx()
+                    if atomId in chem_color_dict: # reaction group side
                         break
-                atomJ = mol0.GetAtomWithIdx(atomJd)
                 for atomK in atomJ.GetNeighbors(): # linking side
                     atomKd = atomK.GetIdx()
                     if ri.AreAtomsInSameRing(atomJd, atomKd): # rotatable bond on the ring, hard to rotate independently
                         continue
-                    if atomKd not in chem_color_dict and atomK.GetSymbol != "H":
+                    if atomKd not in chem_color_dict and atomK.GetSymbol() != "H":
                         for atomL in atomK.GetNeighbors():
                             atomLd = atomL.GetIdx()
                             if atomLd != atomJd:
                                 rot_bond_idxs.append([atomId,atomJd,atomKd,atomLd])
                                 break
-                        break
+                        # break
 
         logger.info(f">>> rot_bond_idxs: {rot_bond_idxs}")
 
@@ -127,9 +128,9 @@ def conf_sample(
                     SetDihedralDeg(new_conf, atomId, atomJd, atomKd, atomLd, deg)
                 mutate_mols.append(new_mol)
             
-            with Chem.SDWriter(molfile) as w:
-                for mol in mutate_mols:
-                    w.write(mol)
+        with Chem.SDWriter(molfile) as w:
+            for mol in mutate_mols:
+                w.write(mol)
 
 
     log = logging.getLogger("conformational sampling")

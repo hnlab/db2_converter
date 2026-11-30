@@ -2,6 +2,7 @@ import subprocess
 import os
 import signal
 from rdkit import Chem
+from rdkit.Chem import rdinchi
 import logging
 logger = logging.getLogger("DB2 generation")
 
@@ -121,6 +122,19 @@ def check_type(name, type):
         return type(name)
     except:
         return
+
+
+def mol_to_inchi(mol, options=""):
+    inchi, retcode, message, logs, aux = rdinchi.MolToInchi(
+        mol, options
+    )
+    if retcode not in (0, 1) or not inchi:
+        raise ValueError(f"InChI generation failed: {message}")
+    if retcode == 1:
+        if message.strip() != "Proton(s) added/removed":
+            logger.warning(message)
+    return inchi
+
 
 def raise_errlog(error,logger,name=""):
     error_dict = {

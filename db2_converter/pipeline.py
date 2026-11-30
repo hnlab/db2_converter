@@ -19,6 +19,7 @@ from db2_converter.utils.utils import (
     run_external_command,
     exist_size,
     raise_errlog,
+    mol_to_inchi
 )
 from db2_converter.utils.fixmol2 import fixmol2_by_template, fixmol2_and_du
 from db2_converter.utils.prepare import prepare, create_namedata
@@ -177,6 +178,7 @@ def chemistrycheck(insmi, inmol2, outmol2, checkstereo=True):
     all_blocks = [x for x in next_mol2_lines(inmol2)]
     all_mols = [Chem.MolFromMol2Block("".join(x), removeHs=True) for x in all_blocks]
     correct_indexes = []
+    canonical_inchi = mol_to_inchi(Chem.MolFromSmiles(canonical_smiles))
     for i, mol in enumerate(all_mols):
         if checkstereo:
             # Chem.AssignAtomChiralTagsFromStructure(mol)
@@ -188,7 +190,7 @@ def chemistrycheck(insmi, inmol2, outmol2, checkstereo=True):
             Chem.AssignStereochemistryFrom3D(mol)
         smi = Chem.MolToSmiles(mol, isomericSmiles=checkstereo, canonical=True)
         # if smi == canonical_smiles:
-        if Chem.MolToInchi(mol) == Chem.MolToInchi(Chem.MolFromSmiles(canonical_smiles)): # canonical numbering free
+        if mol_to_inchi(mol) == canonical_inchi: # canonical numbering free
             correct_indexes.append(i)
         else:
             logger.warning(f"Not consistent:\ngen {smi}\nref {canonical_smiles}")
