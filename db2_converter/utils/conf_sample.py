@@ -2,7 +2,6 @@ import os
 import itertools
 import shutil
 import subprocess
-from pathlib import Path
 from rdkit import Chem
 from rdkit.Chem.rdMolTransforms import GetDihedralDeg, SetDihedralDeg
 from rdkit.Chem.Lipinski import NumRotatableBonds, NumAliphaticRings
@@ -10,9 +9,11 @@ import logging
 
 logger = logging.getLogger("db2_converter")
 
-from db2_converter.utils.utils import run_external_command, exist_size
+from db2_converter.utils.utils import run_external_command, exist_size, update_mol2block_from_mol
 from db2_converter.utils.rdkit_gen import smifile_to_sdffile, rdkit_gen
 from db2_converter.config import config
+
+from db2_converter.utils.clash_check import ClashChecker
 
 
 def get_combinations(lst):
@@ -74,64 +75,9 @@ def conf_sample(
     bcl_option="",
     confgenx_option="",
     reaction=False,
-    chem_color_dict={},
     RMSDThresh=0.5,
     log=logging,
 ):
-    def reaction_sample(molfile):
-        if Path(molfile).suffix == ".sdf":
-            mols = list(Chem.SDMolSupplier(molfile, removeHs=False))
-        rot_bond_idxs = []
-        mol0 = mols[0]
-        ri = mol0.GetRingInfo()
-        # identify the rotatable bond
-        for atomJd in chem_color_dict:
-            atomJ = mol0.GetAtomWithIdx(atomJd)
-            if chem_color_dict[atomJd] in range(1,21): # reagent color
-                for atomI in atomJ.GetNeighbors():
-                    atomId = atomI.GetIdx()
-                    if atomId in chem_color_dict: # reaction group side
-                        break
-                for atomK in atomJ.GetNeighbors(): # linking side
-                    atomKd = atomK.GetIdx()
-                    if ri.AreAtomsInSameRing(atomJd, atomKd): # rotatable bond on the ring, hard to rotate independently
-                        continue
-                    if atomKd not in chem_color_dict and atomK.GetSymbol() != "H":
-                        for atomL in atomK.GetNeighbors():
-                            atomLd = atomL.GetIdx()
-                            if atomLd != atomJd:
-                                rot_bond_idxs.append([atomId,atomJd,atomKd,atomLd])
-                                break
-                        # break
-
-        logger.info(f">>> rot_bond_idxs: {rot_bond_idxs}")
-
-        rot_step = 2
-        rot_max = 4
-        rot_offsets = list(range(-rot_max, rot_max + 1, rot_step))
-        logger.info(f">>> Increase reagent sampling by {len(rot_offsets)**len(rot_bond_idxs)}x...")
-
-        mutate_mols = []
-        for mol in mols:
-            conf = mol.GetConformer()
-            initial_degs = []
-            for rot_bond in rot_bond_idxs:
-                atomId, atomJd, atomKd, atomLd = rot_bond
-                initial_deg = GetDihedralDeg(conf, atomId, atomJd, atomKd, atomLd)
-                initial_degs.append(initial_deg)
-            for rot_combo in itertools.product(rot_offsets, repeat=len(rot_bond_idxs)):
-                new_mol = Chem.Mol(mol)
-                new_conf = new_mol.GetConformer()
-                for i, rot_bond in enumerate(rot_bond_idxs):
-                    atomId, atomJd, atomKd, atomLd = rot_bond
-                    deg = initial_degs[i] + rot_combo[i]
-                    SetDihedralDeg(new_conf, atomId, atomJd, atomKd, atomLd, deg)
-                mutate_mols.append(new_mol)
-            
-        with Chem.SDWriter(molfile) as w:
-            for mol in mutate_mols:
-                w.write(mol)
-
 
     log = logging.getLogger("conformational sampling")
     UNICON_EXE = config["all"]["UNICON_EXE"]
@@ -244,3 +190,74 @@ def rdkit_prep(number, mol2file):
 
     shutil.move("conformer.TMP.mol2", "tmp0.mol2")
     shutil.copy("tmp0.mol2", mol2file)
+
+
+def reaction_sample(in_mol2lines_List, chem_color_dict={}):
+    mols = [ 
+        Chem.MolFromMol2Block("".join(mol2lines), removeHs=False)
+        for mol2lines in in_mol2lines_List
+    ]
+    rot_bond_idxs = []
+    mol0 = mols[0]
+    ri = mol0.GetRingInfo()
+
+    clashchecker = ClashChecker(
+        mol = mol0,
+        config = "mol_trunc"
+    )
+
+    # identify the rotatable bond
+    for atomJd in chem_color_dict:
+        atomJ = mol0.GetAtomWithIdx(atomJd)
+        if chem_color_dict[atomJd] in range(1,21): # reagent color
+            for atomI in atomJ.GetNeighbors():
+                atomId = atomI.GetIdx()
+                if atomId in chem_color_dict: # reaction group side
+                    break
+            for atomK in atomJ.GetNeighbors(): # linking side
+                atomKd = atomK.GetIdx()
+                if ri.AreAtomsInSameRing(atomJd, atomKd): # rotatable bond on the ring, hard to rotate independently
+                    continue
+                if atomKd not in chem_color_dict and atomK.GetSymbol() != "H":
+                    for atomL in atomK.GetNeighbors():
+                        atomLd = atomL.GetIdx()
+                        if atomLd != atomJd:
+                            rot_bond_idxs.append([atomId,atomJd,atomKd,atomLd])
+                            break
+                    # break
+
+    logger.info(f">>> rot_bond_idxs: {rot_bond_idxs}")
+
+    rot_step = 2
+    rot_max = 4
+    rot_offsets = list(range(-rot_max, rot_max + 1, rot_step))
+    logger.info(f">>> Increase reagent sampling by {len(rot_offsets)**len(rot_bond_idxs)}x...")
+
+    logger.info(f">>> Intramolecular clash check through PoseBusters...")
+    mutate_mols = []
+    for mol in mols:
+        conf = mol.GetConformer()
+        initial_degs = []
+        for rot_bond in rot_bond_idxs:
+            atomId, atomJd, atomKd, atomLd = rot_bond
+            initial_deg = GetDihedralDeg(conf, atomId, atomJd, atomKd, atomLd)
+            initial_degs.append(initial_deg)
+        for rot_combo in itertools.product(rot_offsets, repeat=len(rot_bond_idxs)):
+            new_mol = Chem.Mol(mol)
+            new_conf = new_mol.GetConformer()
+            for i, rot_bond in enumerate(rot_bond_idxs):
+                atomId, atomJd, atomKd, atomLd = rot_bond
+                deg = initial_degs[i] + rot_combo[i]
+                SetDihedralDeg(new_conf, atomId, atomJd, atomKd, atomLd, deg)
+            # check clash through PoseBusters
+            if clashchecker.check(new_mol):
+                mutate_mols.append(new_mol)
+
+    # Convert back mutate_mols to out_mol2lines_List
+    out_mol2lines_List = [
+        update_mol2block_from_mol(in_mol2lines_List[0], mol)
+        for mol in mutate_mols
+    ]
+    logger.info(f">>> {len(out_mol2lines_List)} confs were expanded from {len(in_mol2lines_List)}.")
+
+    return out_mol2lines_List

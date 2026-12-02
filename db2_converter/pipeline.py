@@ -28,6 +28,7 @@ from db2_converter.utils.conf_sample import (
     conf_sample,
     rdkit_prep,
     get_num_confs_for_mol,
+    reaction_sample
 )
 from db2_converter.amsol.calc_charge_solvation import calc_charge_solvation
 from db2_converter.utils.rmsd import RMSDfilter
@@ -609,9 +610,21 @@ def gen_conf(
                 faillist.append([smi, zinc, samplopt, error])
                 raise_errlog(error, logger)
                 continue
+
+        if reaction: # no need to check error, because all of them have been identified or resolved before.
+            in_mol2lines_List = out_mol2lines_List
+            # increase torsion sampling at bond linking reactive group
+            out_mol2lines_List = reaction_sample(
+                in_mol2lines_List=in_mol2lines_List,
+                chem_color_dict=chem_color_dict
+            )
+
         faillist.append([])
         # If success, faillist will be [], this could be helpful for combinatorial generation
         mol2lines_List_dict[samplopt] = out_mol2lines_List
+
+
+    
 
     # collect mol2, rmsd filter
     in_mol2lines_List = []
