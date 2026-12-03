@@ -131,7 +131,10 @@ def mol_to_inchi(mol, options=""):
     if retcode not in (0, 1) or not inchi:
         raise ValueError(f"InChI generation failed: {message}")
     if retcode == 1:
-        if message.strip() != "Proton(s) added/removed":
+        if message.strip() not in {
+            "Proton(s) added/removed",
+            "Charges were rearranged",
+        }:
             logger.warning(message)
     return inchi
 

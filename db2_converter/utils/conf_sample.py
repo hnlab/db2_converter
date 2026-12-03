@@ -174,12 +174,6 @@ def conf_sample(
     if not exist_size(f"conformer.{number}.sdf") and not exist_size(mol2file):
         return # generation failed, jump outside to report failure
 
-    if reaction: # for reaction case, we want to increase the torsion sampling linking the reaction group
-        if samplopt == "rdkit":
-            reaction_sample(mol2file)
-        else:
-            reaction_sample(f"conformer.{number}.sdf")
-
     if samplopt != "rdkit":
         run_external_command(f"{UNICON_EXE} -i conformer.{number}.sdf -o {mol2file}", stderr=subprocess.DEVNULL)
 
@@ -194,8 +188,9 @@ def rdkit_prep(number, mol2file):
 
 def reaction_sample(in_mol2lines_List, chem_color_dict={}):
     mols = [ 
-        Chem.MolFromMol2Block("".join(mol2lines), removeHs=False)
-        for mol2lines in in_mol2lines_List
+        # Chem.MolFromMol2Block("".join(mol2lines), removeHs=False)
+        Chem.MolFromMol2Block(mol2block, removeHs=False) # actually, in_mol2lines_List contains mol2blocks instead of mol2lines, after fixmol2
+        for mol2block in in_mol2lines_List
     ]
     rot_bond_idxs = []
     mol0 = mols[0]
@@ -254,10 +249,12 @@ def reaction_sample(in_mol2lines_List, chem_color_dict={}):
                 mutate_mols.append(new_mol)
 
     # Convert back mutate_mols to out_mol2lines_List
+    first_mol2block = in_mol2lines_List[0]
+    first_mol2lines = [ line + "\n" for line in first_mol2block.split("\n") ]
     out_mol2lines_List = [
-        update_mol2block_from_mol(in_mol2lines_List[0], mol)
+        update_mol2block_from_mol(first_mol2lines, mol)
         for mol in mutate_mols
     ]
-    logger.info(f">>> {len(out_mol2lines_List)} confs were expanded from {len(in_mol2lines_List)}.")
+    logger.info(f">>> {len(out_mol2lines_List)} confs were successfully expanded from {len(in_mol2lines_List)}.")
 
     return out_mol2lines_List

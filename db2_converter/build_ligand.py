@@ -24,7 +24,7 @@ from db2_converter.utils.ccdc_confgen import activate_ccdc
 from db2_converter.db2_converter import db2_converter, db2_converter_reagent
 from db2_converter.config import check_config_avail, check_UNICON_license
 from db2_converter.pipeline import sb_smarts
-from db2_converter.reaction.reaction import XMLFILE, parse_reaction_xmlfile,reaction
+from db2_converter.reaction.reaction import XMLFILE, parse_reaction_xmlfile, reaction
 
 def create_header():
     from db2_converter import config as cfg
@@ -90,8 +90,8 @@ def main():
     if not check_UNICON_license():
         return
     # activate ccdc on targeted machine
-    if "ccdc" in args.samplopt:
-        activate_ccdc()
+    # if "ccdc" in args.samplopt:
+        # activate_ccdc()
 
     params = vars(args)
     # print(params.keys())

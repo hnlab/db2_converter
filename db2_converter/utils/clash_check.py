@@ -11,7 +11,7 @@ logger = logging.getLogger("db2_converter")
 def load_pb_config(config):
     if isinstance(config, str) and config in {"dock", "redock", "mol", "mol_trunc"}:
         logger.info("Using default configuration for mode %s.", config)
-        with open(Path(posebusters.__path__) / "config" / f"{config}.yml", encoding="utf-8") as config_file:
+        with open(Path(posebusters.__path__[0]) / "config" / f"{config}.yml", encoding="utf-8") as config_file:
             config_dict = safe_load(config_file)
     elif isinstance(config, dict):
         logger.info("Using configuration dictionary provided by user.")
