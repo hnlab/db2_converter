@@ -242,7 +242,7 @@ def main():
     # Exclude generated files in this run
     lastname = ""
     if not args.rerun:
-        if exist_size(logfile) and len(list((args.workingpath).glob("*.db2.gz"))):
+        if exist_size(logfile):
             with open(logfile) as f:
                 for line in f:
                     line = line[56:]
@@ -251,13 +251,19 @@ def main():
                     if line.startswith(f"############### Finished with {lastname}"): # have finished
                         names_done.append(lastname)
                         lastname = ""
+            names_done = {name for name in names_done if exist_size(args.outputpath / f"{name}.db2.gz")}
             logger.debug(f"names_done: {names_done}")
-            lines = [ line for line in lines if line.split()[1] not in names_done ]
-            logger.debug(f"lines: {lines}")
-            if not lines:
-                logger.info(">>> All DB2 generation task has completed in the last run. Exit...")
+            if args.reaction:
+                genunits = [ unit for unit in genunits if unit.name not in names_done ]
+                remaining_count = len(genunits)
+            else:
+                lines = [ line for line in lines if line.split()[1] not in names_done ]
+                remaining_count = len(lines)
+                logger.debug(f"lines: {lines}")
+            if remaining_count == 0:
+                logger.info(">>> All DB2 generation tasks completed in the last run. Exit...")
                 return
-            logger.info(">>> Continue last run...\n")
+            logger.info(">>> Continue last run: %d tasks remaining.", remaining_count)
 
     allsum = []
     runleft = True if args.rerun else False

@@ -117,8 +117,8 @@ def reaction(reagent1_smi,reactInfoObj):
             reagent1_mol.GetAtomWithIdx(match[protectidx]).SetProp('_protected','1')
     product = rxn.RunReactants((reagent1_mol,reagent2_mol))
     # reaction
+    last_smi = ""
     for oneproduct in product:
-        last_smi = ""
         ncore_plus_ncap = reactInfoObj.ncore + reactInfoObj.ncap
         prodct_mol = oneproduct[0] # only 1 product
 
@@ -181,7 +181,8 @@ def neutralize_atoms(mol,atomIdxs):
 def map_index(mol):
     return dict(
         zip(
-            list(map(int, mol.GetProp("_smilesAtomOutputOrder")[1:-2].split(","))),
+            # list(map(int, mol.GetProp("_smilesAtomOutputOrder")[1:-2].split(","))),
+            list(map(int, mol.GetProp("_smilesAtomOutputOrder")[1:-1].split(","))),
             list(range(mol.GetNumAtoms()))
         )
     )
